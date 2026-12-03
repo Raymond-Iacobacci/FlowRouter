@@ -1111,9 +1111,12 @@ if delay_stats_path:
         writer = csv.writer(f)
         writer.writerow(('distance', 'seed', 'footprint_patches', 't_gates_remaining',
                          'bbox_x', 'bbox_y', 'bbox_t', 'spacetime_volume_cubes', 'part_a_volume_cubes',
+                         'maxflow_paths_used', 'maxflow_paths_unused',
                          'delay_type', 'triggers', 'added_ecc_rounds', 'added_height_cubes', 'added_volume_cubes'))
         run = (CUBE_DISTANCE, TRIAL_SEED, nx * ny, len(payload['t_gate_positions']),
-               bbox_x, bbox_y, bbox_t, spacetime_volume, part_a_volume)
+               bbox_x, bbox_y, bbox_t, spacetime_volume, part_a_volume,
+               # blank for greedy routing: euclidean_bfs.py has no max-flow subroutine and writes neither key
+               payload.get('maxflow_paths_used', ''), payload.get('maxflow_paths_unused', ''))
         writer.writerows(run + row for row in delay_rows)
 
 

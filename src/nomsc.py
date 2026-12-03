@@ -86,6 +86,7 @@ class Compiler:
         self.spider_endpoint_metadata, self.routed_segment_pipe_types = {}, {}
         self.s_gate_positions, self.s_machinery_cubes = {}, {}
         self.display_paths, self.t_gate_cubes, self.s_machinery_pipes, self.s_gate_squares = [], [], [], []
+        self.maxflow_paths_used, self.maxflow_paths_unused = 0, 0 # committed rounds only: _tracked rolls back discarded descent trials
 
     def _build_events(self):
         """One event per placed gate kind, in circuit order (the pickle and Part B index into this list)."""
@@ -552,6 +553,8 @@ class Compiler:
                         reverse_data['flow'] = 0
         self.module.qubit_to_xy = self.qubit_to_xy
         _, finalized_augmentations, _ = self.module.dinics_with_repairing_paths(uncommitted_graph, '__SRC__', '__SNK__')
+        maxflow_paths_generated = sum(int(count) for _, count in finalized_augmentations if count > 0)
+        maxflow_paths_used, fallback_path_ids = 0, set() # binary_pipe_bfs_path fallbacks join the candidate list but are not max-flow paths
         any_CNOT_gates_placed = False
         rebuild_flow_graph = False
         while self.frontier_gates:
@@ -563,6 +566,7 @@ class Compiler:
                     if fallback_path is not None:
                         finalized_augmentation = (fallback_path, 1)
                         finalized_augmentations.append(finalized_augmentation)
+                        fallback_path_ids.add(id(fallback_path))
                 if finalized_augmentation is None:
                     continue
                 path, count = finalized_augmentation
@@ -583,6 +587,8 @@ class Compiler:
                 self.display_paths.append(display_path)
                 self.cnot_event_by_gate_id[id(gate)]['pair_coords'] = (display_path[0], display_path[-1])
                 self._retire(gate, min(path[2][1][2], path[-3][1][2]))
+                if id(path) not in fallback_path_ids:
+                    maxflow_paths_used += 1
                 finalized_augmentations.remove(finalized_augmentation)
                 if count > 1:
                     finalized_augmentations.append((path, count - 1))
@@ -597,6 +603,8 @@ class Compiler:
                 break
             if not placed:
                 break
+        self.maxflow_paths_used += maxflow_paths_used
+        self.maxflow_paths_unused += maxflow_paths_generated - maxflow_paths_used
         if not any_CNOT_gates_placed:
             if len(self.active_columns) == 2:
                 self.window_base_height += 1
@@ -616,7 +624,8 @@ class Compiler:
                 ('display_paths', 'list'), ('t_gate_cubes', 'list'),
                 ('t_gate_positions', 'dict'), ('s_gate_positions', 'dict'), ('s_machinery_cubes', 'dict'),
                 ('s_machinery_pipes', 'list'), ('s_gate_squares', 'list'), ('spider_endpoint_metadata', 'dict'),
-                ('routed_segment_pipe_types', 'dict'), ('cnot_event_by_gate_id', 'dict_of_dicts'))
+                ('routed_segment_pipe_types', 'dict'), ('cnot_event_by_gate_id', 'dict_of_dicts'),
+                ('maxflow_paths_used', 'value'), ('maxflow_paths_unused', 'value'))
 
     def _snapshot(self):
         copiers = {'value': lambda v: v, 'list': list, 'list_rebind': list, 'dict': dict, 'set': set,
@@ -709,6 +718,8 @@ class Compiler:
                 "t_gate_positions": {int(k): tuple(int(c) for c in v) for k, v in self.t_gate_positions.items()},
                 "s_gate_positions": {int(k): tuple(int(c) for c in v) for k, v in self.s_gate_positions.items()},
                 "s_gate_squares": [tuple(int(c) for c in anchor) for anchor in self.s_gate_squares],
+                "maxflow_paths_used": int(self.maxflow_paths_used),
+                "maxflow_paths_unused": int(self.maxflow_paths_unused),
                 **self._free_magic_pickle_entries(),
             }, fp)
         placed_graph.graph["routed_segment_pipe_types"] = dict(self.routed_segment_pipe_types)
