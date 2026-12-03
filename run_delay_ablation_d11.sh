@@ -30,6 +30,7 @@ cultivation_aware = { # <routing>_<initial mapping>; msc.py simulates cultivatio
 free_magic = { # (routing, initial mapping) for nomsc.py --variant free_magic; no delays to simulate
     "greedy_spectral": ("greedy", "spectral"),
     "maxflow_greedy": ("maxflow", "greedy"),
+    "maxflow_snake": ("maxflow", "snake"),
 }
 benchmarks = tuple(sys.argv[1:]) or (
     "ftcb_qft_4q", "mqt_cdkm_ripple_carry_adder_40", "grover_6",

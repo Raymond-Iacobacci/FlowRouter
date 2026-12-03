@@ -1036,8 +1036,8 @@ def free_magic_compiler(routing, mapping):
         routed = FreeMagicCompiler
     if mapping is None:
         return routed
-    if mapping == 'greedy':
-        os.environ['TOPOLS_MAPPING'] = 'greedy' # initial_qubit_mapping reads it whenever lsmap is off
+    if mapping in ('greedy', 'snake'):
+        os.environ['TOPOLS_MAPPING'] = mapping # initial_qubit_mapping reads it whenever lsmap is off; 'snake' overrides an inherited greedy
     return type(routed.__name__, (routed,), {'USE_LSMAP': mapping == 'spectral'})
 
 
@@ -1067,7 +1067,7 @@ def parse_arguments(argv = None):
     cli.add_argument('--html', action = 'store_true', help = 'also write the block-graph HTML (default: off; pickle and JSON are always written)')
     free_magic = cli.add_argument_group('free magic', 'trial settings for --variant free_magic')
     free_magic.add_argument('--routing', choices = ('maxflow', 'greedy'), help = 'maxflow routing (this file) or greedy single-pair BFS (euclidean_bfs.py) (default: maxflow)')
-    free_magic.add_argument('--mapping', choices = ('spectral', 'greedy'), help = "initial qubit mapping (default: the routing's own, snake or TOPOLS_MAPPING for maxflow and spectral for greedy)")
+    free_magic.add_argument('--mapping', choices = ('spectral', 'greedy', 'snake'), help = "initial qubit mapping (default: the routing's own, snake or TOPOLS_MAPPING for maxflow and spectral for greedy)")
     free_magic.add_argument('--volume-stats', type = Path, metavar = 'CSV', help = 'write the bounding spacetime volume to this CSV file')
     args = cli.parse_args(argv)
     if args.variant != 'free_magic' and (args.routing or args.mapping or args.volume_stats):
